@@ -2,7 +2,7 @@ import psutil
 from .logger import debug, critical, info, warn, error
 
 
-def _to_gb(value: int) -> float:
+def _to_gib(value: int) -> float:
     return round(value / (1024 ** 3), 2)
 
 
@@ -18,16 +18,16 @@ def ram() -> dict:
     try:
         mem = psutil.virtual_memory()
         swap = psutil.swap_memory()
-        cached_gb = _to_gb(getattr(mem, "cached", 0))
+        cached_gib = _to_gib(getattr(mem, "cached", 0))
         return {
-            "total_gb": _to_gb(mem.total),
-            "available_gb": _to_gb(mem.available),
-            "used_gb": _to_gb(mem.used),
-            "free_gb": _to_gb(mem.free),
-            "cached_gb": cached_gb,
+            "total_gb": _to_gib(mem.total),
+            "available_gb": _to_gib(mem.available),
+            "used_gb": _to_gib(mem.used),
+            "free_gb": _to_gib(mem.free),
+            "cached_gb": cached_gib,
             "percent": float(mem.percent),
-            "swap_total_gb": _to_gb(swap.total),
-            "swap_used_gb": _to_gb(swap.used),
+            "swap_total_gb": _to_gib(swap.total),
+            "swap_used_gb": _to_gib(swap.used),
             "swap_percent": float(swap.percent),
         }
     except Exception as e:
@@ -40,9 +40,9 @@ def disk(path: str = "/") -> dict:
         usage = psutil.disk_usage(path)
         return {
             "path": path,
-            "total_gb": _to_gb(usage.total),
-            "used_gb": _to_gb(usage.used),
-            "free_gb": _to_gb(usage.free),
+            "total_gb": _to_gib(usage.total),
+            "used_gb": _to_gib(usage.used),
+            "free_gb": _to_gib(usage.free),
             "percent": float(usage.percent),
         }
     except Exception as e:
@@ -78,8 +78,8 @@ def net_io() -> dict:
     try:
         io = psutil.net_io_counters(pernic=False)
         return {
-            "bytes_sent_gb": _to_gb(io.bytes_sent),
-            "bytes_recv_gb": _to_gb(io.bytes_recv),
+            "bytes_sent_gb": _to_gib(io.bytes_sent),
+            "bytes_recv_gb": _to_gib(io.bytes_recv),
             "packets_sent": io.packets_sent,
             "packets_recv": io.packets_recv,
             "errin": io.errin,
