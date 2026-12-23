@@ -1,6 +1,6 @@
 import sqlite3
 from pathlib import Path
-from logger import logger
+from .logger import logger
 
 def init() ->None:
     try:

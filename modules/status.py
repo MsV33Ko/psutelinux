@@ -1,5 +1,5 @@
 import psutil
-from logger import debug, critical, info, warn, error
+from .logger import debug, critical, info, warn, error
 
 
 def _to_gb(value: int) -> float:
