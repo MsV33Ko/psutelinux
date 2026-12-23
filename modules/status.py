@@ -51,27 +51,31 @@ def disk(path: str = "/") -> dict:
 
 
 def net_interfaces() -> dict:
-    stats = psutil.net_if_stats()
-    addrs = psutil.net_if_addrs()
-    result = {}
+    try:
+        stats = psutil.net_if_stats()
+        addrs = psutil.net_if_addrs()
+        result = {}
 
-    for iface, st in stats.items():
-        ipv4 = []
-        mac = None
-        for addr in addrs.get(iface, []):
-            if addr.family == psutil.AF_LINK:
-                mac = addr.address
-            elif addr.family.name == "AF_INET":
-                ipv4.append(addr.address)
+        for iface, st in stats.items():
+            ipv4 = []
+            mac = None
+            for addr in addrs.get(iface, []):
+                if addr.family == psutil.AF_LINK:
+                    mac = addr.address
+                elif addr.family.name == "AF_INET":
+                    ipv4.append(addr.address)
 
-        result[iface] = {
-            "is_up": st.isup,
-            "speed_mbps": st.speed,
-            "mtu": st.mtu,
-            "mac": mac,
-            "ipv4": ipv4,
-        }
-    return result
+            result[iface] = {
+                "is_up": st.isup,
+                "speed_mbps": st.speed,
+                "mtu": st.mtu,
+                "mac": mac,
+                "ipv4": ipv4,
+            }
+        return result
+    except (psutil.AccessDenied, Exception) as e:
+        debug(f"net_interfaces failed: {e}")
+        return {}
 
 
 def net_io() -> dict:
