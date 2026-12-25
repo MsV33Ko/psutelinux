@@ -36,6 +36,7 @@ db/
 *.log
 logs/
 *.pid
+*.sqbpro
 *.sock
 *.tmp
 *.temp
