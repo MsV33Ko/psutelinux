@@ -2,60 +2,43 @@
 
 PsuteLinux is a small Linux system-monitoring project written in Python. It uses `psutil` to collect CPU, memory, disk, temperature, network, socket, and operating-system information, and SQLite for local event storage.
 
-## Project status
+## Features
 
-The project is currently a Python module-based prototype:
+- Periodic collection into SQLite (`samples`, `socket_events`, `errors`) with retention.
+- Telegram bot: `/status /cpu /ram /disk /net /temps /ports /history /id`, restricted to allowed user IDs.
+- Alerts for CPU, RAM, disk, temperature and collector errors.
+- Messages that fail to send are saved (newest 500, up to the retention period) and resent when Telegram is reachable.
+- systemd service.
 
-- `main.py` initializes the SQLite database.
-- `modules/status.py` exposes functions for reading system metrics.
-- `modules/db.py` creates the database directory and `events` table.
-- `modules/logger.py` configures application logging.
-- No command-line interface or daemon setup is included yet.
-
-## Requirements
-
-- Python 3
-- `psutil`
-- Linux access to the system metrics you want to collect
-
-## Installation
-
-Clone the repository and install `psutil`:
+## Run manually
 
 ```bash
-python3 -m pip install --user psutil
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+cp -n .env.example .env        # then fill in the token and your ID
+.venv/bin/python main.py       # one-off status
+.venv/bin/python main.py run   # collector + bot
+python3 -m unittest test.test_app -v
 ```
 
-## Run
-
-From the project root:
+## Install as a service
 
 ```bash
-python3 main.py
+sudo ./systemd/install.sh
+sudo nano /etc/psutelinux.env
+sudo systemctl restart psutelinux
+journalctl -u psutelinux -f
 ```
 
-This initializes:
+## Stop or uninstall
 
-- Database: `db/psutelinux.db`
-- Log file: `sys.log`
-
-The log file is created in the current working directory.
-
-## Database
-
-The `events` table is created automatically by `modules/db.py`:
-
-```sql
-CREATE TABLE IF NOT EXISTS events (
-    CPU TEXT,
-    RAM TEXT,
-    DISK TEXT,
-    temperatures TEXT,
-    NETWORK TEXT
-);
+```bash
+sudo systemctl stop psutelinux            # stop until next boot
+sudo systemctl disable --now psutelinux   # stop and do not start at boot
+sudo ./systemd/uninstall.sh               # remove, keep settings and data
+sudo ./systemd/uninstall.sh --purge       # also delete settings, data and user
 ```
 
-The database and table are created using SQLite, so no database server is required.
+The service stores data in `/var/lib/psutelinux`. It runs unprivileged, so PIDs of other users' sockets are not visible.
 
 ## Metrics API
 
@@ -83,18 +66,21 @@ Available functions include:
 
 ## Logging
 
-`modules/logger.py` provides `debug`, `info`, `warn`, `error`, and `critical` helpers. Logging is configured at `INFO` level and writes to `sys.log`.
+Logs go to stderr (journald under systemd). Set `LOG_FILE` to also write a file.
 
 ## Project layout
 
 ```text
-main.py             Database initialization entry point
+main.py             Status command and service entry point
+modules/config.py   Environment settings
+modules/collector.py Sampling and alerts
+modules/bot.py      Telegram bot
 modules/db.py       SQLite database setup
 modules/status.py   System metrics collection
 modules/logger.py   Logging configuration and helpers
 db/                 SQLite database files
 docs/               Project documentation
-systemd/            Reserved for future systemd service files
+systemd/            Service unit and install script
 test/               Experiments and development tests
 ```
 

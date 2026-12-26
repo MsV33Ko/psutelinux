@@ -1,3 +1,5 @@
+import time
+
 import psutil
 from .logger import debug, critical, info, warn, error
 
@@ -15,6 +17,17 @@ def cpu_percentage(interval: float = 0.5) -> float:
 
 
 def ram() -> dict:
+    """return {
+                "total_gb": _to_gib(mem.total),
+                "available_gb": _to_gib(mem.available),
+                "used_gb": _to_gib(mem.used),
+                "free_gb": _to_gib(mem.free),
+                "cached_gb": cached_gib,
+                "percent": float(mem.percent),
+                "swap_total_gb": _to_gib(swap.total),
+                "swap_used_gb": _to_gib(swap.used),
+                "swap_percent": float(swap.percent),
+            }"""
     try:
         mem = psutil.virtual_memory()
         swap = psutil.swap_memory()
@@ -130,3 +143,41 @@ def temps() -> dict:
         if vals:
             out[chip] = max(vals)
     return out
+
+
+def net_bytes() -> dict:
+    """Raw traffic counters in bytes (net_io() returns rounded GiB)."""
+    try:
+        io = psutil.net_io_counters()
+        return {"bytes_sent": io.bytes_sent, "bytes_recv": io.bytes_recv}
+    except Exception as e:
+        warn(f"net_bytes failed: {e}")
+        return {}
+
+
+def listening_ports() -> set:
+    """{(proto, ip, port, pid)} for TCP LISTEN and bound UDP sockets."""
+    try:
+        conns = psutil.net_connections(kind="inet")
+    except Exception as e:
+        debug(f"listening_ports failed: {e}")
+        return set()
+    return {
+        ("tcp" if c.type == 1 else "udp", c.laddr.ip, c.laddr.port, c.pid)
+        for c in conns
+        if c.laddr and (c.status == psutil.CONN_LISTEN or (c.type == 2 and not c.raddr))
+    }
+
+
+def snapshot() -> dict:
+    """All metrics stored per sample."""
+    temperatures = temps()
+    return {
+        "ts": int(time.time()),
+        "cpu_pct": cpu_percentage(),
+        "ram": ram(),
+        "disk": disk("/"),
+        "temps": temperatures,
+        "max_temp_c": max(temperatures.values(), default=None),
+        "net": net_bytes(),
+    }

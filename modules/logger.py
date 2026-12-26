@@ -1,33 +1,36 @@
 import logging
+import os
+import sys
 
 # confs
+# Always log to stderr (journald under systemd); add a file only if LOG_FILE is set.
 
-logging.basicConfig(filename='sys.log', level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
+_handlers = [logging.StreamHandler(sys.stderr)]
+if os.environ.get("LOG_FILE"):
+    _handlers.append(logging.FileHandler(os.environ["LOG_FILE"]))
+
+logging.basicConfig(level=logging.INFO, handlers=_handlers,
+                    format='%(asctime)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
 
 #functions
 
-def info(msg: str) -> None: 
+def info(msg: str) -> None:
     """info logs logging function"""
     logger.info(msg)
-    return None
 
-def error(msg: str) ->None: 
+def error(msg: str) -> None:
     """error logs logging function"""
     logger.error(msg)
-    return None
 
-def warn(msg: str) -> None: 
+def warn(msg: str) -> None:
     """warn logs logging function"""
     logger.warning(msg)
-    return None
 
-def critical(msg: str) -> None: 
+def critical(msg: str) -> None:
     """critical logs logging function"""
     logger.critical(msg)
-    return None
 
-def debug(msg: str) -> None: 
+def debug(msg: str) -> None:
     """debug logs logging function"""
     logger.debug(msg)
-    return None

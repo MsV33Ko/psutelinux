@@ -1,0 +1,35 @@
+[Unit]
+Description=PsuteLinux system monitor and Telegram bot
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=psutelinux
+Group=psutelinux
+WorkingDirectory=/opt/psutelinux
+ExecStart=/opt/psutelinux/.venv/bin/python /opt/psutelinux/main.py run
+EnvironmentFile=/etc/psutelinux.env
+Environment=PYTHONUNBUFFERED=1
+Environment=PSUTELINUX_DATA_DIR=/var/lib/psutelinux
+StateDirectory=psutelinux
+StateDirectoryMode=0750
+Restart=on-failure
+RestartSec=5
+
+# Hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+# AF_NETLINK is needed to list network interfaces
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target
