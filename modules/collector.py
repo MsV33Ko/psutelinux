@@ -1,4 +1,5 @@
 """Periodic sampling and threshold alerts."""
+import html
 import time
 
 from . import db, status
@@ -48,7 +49,7 @@ class Collector:
             last = self.last_alert.get(name)
             if last is not None and now - last < self.cfg.alert_cooldown:
                 continue
-            if self.notify(f"⚠️ تنبيه: {name} = {value}{unit} (الحد {limit:g}{unit})"):
+            if self.notify(f"🚨 <b>Alert · {name}</b>\nCurrent: <b>{value}{unit}</b>\nThreshold: {limit:g}{unit}"):
                 self.last_alert[name] = now
 
     def _report_error(self, exc: Exception) -> None:
@@ -58,7 +59,7 @@ class Collector:
         if last is not None and now - last < self.cfg.alert_cooldown:
             return
         try:
-            if self.notify(f"❌ خطأ في جمع البيانات: {type(exc).__name__}: {exc}"):
+            if self.notify(f"❌ <b>Collector error</b>\n<code>{html.escape(f'{type(exc).__name__}: {exc}'[:500])}</code>"):
                 self.last_alert[key] = now
         except Exception as e:
             error(f"could not report error: {e}")

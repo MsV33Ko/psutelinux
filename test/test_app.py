@@ -60,6 +60,16 @@ class AppTest(unittest.TestCase):
             self.assertFalse(self.bot.send(1, "x"))
         self.assertEqual(db.pending_messages(), [])
 
+    def test_buttons_are_authorized(self):
+        def tap(user):
+            return {"id": "q", "from": {"id": user}, "data": "/status",
+                    "message": {"message_id": 5, "chat": {"id": user, "type": "private"}}}
+        with mock.patch.object(self.bot, "api") as api:
+            self.bot.on_button(tap(1))
+            self.assertIn("Uptime", api.call_args[0][1]["text"])
+            self.bot.on_button(tap(2))
+            self.assertIn("Access denied", api.call_args[0][1]["text"])
+
 
 if __name__ == "__main__":
     unittest.main()

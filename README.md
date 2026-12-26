@@ -5,7 +5,7 @@ PsuteLinux is a small Linux system-monitoring project written in Python. It uses
 ## Features
 
 - Periodic collection into SQLite (`samples`, `socket_events`, `errors`) with retention.
-- Telegram bot: `/status /cpu /ram /disk /net /temps /ports /history /id`, restricted to allowed user IDs.
+- Telegram bot with a dashboard, inline buttons and a command menu, restricted to allowed user IDs.
 - Alerts for CPU, RAM, disk, temperature and collector errors.
 - Messages that fail to send are saved (newest 500, up to the retention period) and resent when Telegram is reachable.
 - systemd service.
