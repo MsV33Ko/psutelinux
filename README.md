@@ -10,6 +10,57 @@ PsuteLinux is a small Linux system-monitoring project written in Python. It uses
 - Messages that fail to send are saved (newest 500, up to the retention period) and resent when Telegram is reachable.
 - systemd service.
 
+## Requirements
+
+- Linux with Python 3 and `venv` (Debian/Ubuntu: `sudo apt install python3-venv`)
+- `psutil` (listed in `requirements.txt`)
+- systemd, to run as a service
+
+## Telegram setup
+
+1. Create a bot with `@BotFather` and put its token in `TELEGRAM_BOT_TOKEN`.
+2. Start the program, then send `/id` to your bot in a private chat.
+3. Add that number to `TELEGRAM_ALLOWED_IDS` and restart.
+
+| Command | Shows |
+|---|---|
+| `/status` | CPU, memory, disk and temperature summary |
+| `/cpu`, `/ram`, `/disk` | A single metric |
+| `/net` | Traffic counters and interfaces |
+| `/temps` | Temperature sensors |
+| `/ports` | Listening ports |
+| `/history [hours]` | Average and maximum (default 1 hour) |
+| `/id` | Your Telegram user ID |
+| `/help` | Command list |
+
+## Configuration
+
+The service reads `/etc/psutelinux.env`; manual runs read `.env` in the project root.
+
+```ini
+TELEGRAM_BOT_TOKEN=123456789:AAExampleTokenReplaceMe
+TELEGRAM_ALLOWED_IDS=111111111,222222222
+COLLECT_INTERVAL=60
+RETENTION_DAYS=7
+CPU_ALERT=90
+RAM_ALERT=90
+DISK_ALERT=90
+TEMP_ALERT=85
+ALERT_COOLDOWN=900
+```
+
+| Variable | Meaning |
+|---|---|
+| `TELEGRAM_BOT_TOKEN` | Bot token. If empty, only data collection runs |
+| `TELEGRAM_ALLOWED_IDS` | Comma-separated user IDs that may read data and receive alerts |
+| `COLLECT_INTERVAL` | Seconds between samples (minimum 5) |
+| `RETENTION_DAYS` | Days to keep stored data |
+| `CPU_ALERT`, `RAM_ALERT`, `DISK_ALERT` | Alert thresholds in percent |
+| `TEMP_ALERT` | Temperature threshold in °C |
+| `ALERT_COOLDOWN` | Minimum seconds between alerts of the same type |
+
+Put comments on their own lines, and never commit your token.
+
 ## Run manually
 
 ```bash
@@ -17,7 +68,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 cp -n .env.example .env        # then fill in the token and your ID
 .venv/bin/python main.py       # one-off status
 .venv/bin/python main.py run   # collector + bot
-python3 -m unittest test.test_app -v
+.venv/bin/python -m unittest test.test_app -v
 ```
 
 ## Install as a service
@@ -66,7 +117,7 @@ Available functions include:
 
 ## Logging
 
-Logs go to stderr (journald under systemd). Set `LOG_FILE` to also write a file.
+Logs go to stderr (journald under systemd). To also write a file, set the `LOG_FILE` environment variable. In manual runs, export it in the shell (it is not read from `.env`). For the service, add it to `/etc/psutelinux.env` with a path under `/var/lib/psutelinux`.
 
 ## Project layout
 
@@ -75,12 +126,14 @@ main.py             Status command and service entry point
 modules/config.py   Environment settings
 modules/collector.py Sampling and alerts
 modules/bot.py      Telegram bot
-modules/db.py       SQLite database setup
+modules/db.py       SQLite storage and unsent message queue
 modules/status.py   System metrics collection
 modules/logger.py   Logging configuration and helpers
 db/                 SQLite database files
 docs/               Project documentation
-systemd/            Service unit and install script
+systemd/            Service unit, install and uninstall scripts
+requirements.txt    Python dependencies
+.env.example        Settings template
 test/               Experiments and development tests
 ```
 
