@@ -47,6 +47,7 @@ RAM_ALERT=90
 DISK_ALERT=90
 TEMP_ALERT=85
 ALERT_COOLDOWN=900
+ALERT_SAMPLES=3
 ```
 
 | Variable | Meaning |
@@ -57,7 +58,8 @@ ALERT_COOLDOWN=900
 | `RETENTION_DAYS` | Days to keep stored data |
 | `CPU_ALERT`, `RAM_ALERT`, `DISK_ALERT` | Alert thresholds in percent |
 | `TEMP_ALERT` | Temperature threshold in °C |
-| `ALERT_COOLDOWN` | Minimum seconds between alerts of the same type |
+| `ALERT_COOLDOWN` | Minimum seconds between repeated alerts while a value stays high |
+| `ALERT_SAMPLES` | Consecutive samples needed to raise or clear an alert |
 
 Put comments on their own lines, and never commit your token.
 

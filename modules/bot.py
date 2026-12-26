@@ -106,7 +106,10 @@ def net_text() -> str:
 
 
 def ports_text() -> str:
-    ports = sorted({(port, proto, ip) for proto, ip, port, _ in status.listening_ports()})
+    current = status.listening_ports()
+    if current is None:
+        return "⚠️ Port data is unavailable."
+    ports = sorted({(port, proto, ip) for proto, ip, port, _ in current})
     if not ports:
         return "🔌 <b>Listening ports</b>\nNone visible."
     rows = [(f"{proto.upper()} {port}", ip) for port, proto, ip in ports[:40]]
@@ -178,6 +181,7 @@ class TelegramBot:
         self._base = f"{base_url}/bot{token}/"  # secret: never log this
         self.allowed_ids = allowed_ids
         self.offset = 0
+        self.retry_at = 0.0  # set when Telegram asks us to slow down
 
     def api(self, method: str, params: dict, timeout: int = 15):
         request = urllib.request.Request(
@@ -192,13 +196,15 @@ class TelegramBot:
 
     def send(self, chat_id: int, text: str) -> bool:
         """True if the message was delivered or saved for a later retry."""
-        try:
-            self._deliver(chat_id, text)
-            return True
-        except Exception as e:
-            warn(f"sendMessage failed: {_describe(e)}")
-            if _permanent(e):
-                return False
+        if time.monotonic() >= self.retry_at:
+            try:
+                self._deliver(chat_id, text)
+                return True
+            except Exception as e:
+                warn(f"sendMessage failed: {_describe(e)}")
+                if _permanent(e):
+                    return False
+                self._note_rate_limit(e)
         try:
             db.queue_message(chat_id, text)
             return True
@@ -208,6 +214,8 @@ class TelegramBot:
 
     def flush_outbox(self) -> None:
         """Send saved messages, oldest first; stop at the first temporary failure."""
+        if time.monotonic() < self.retry_at:
+            return
         for message_id, ts, chat_id, text in db.pending_messages():
             if chat_id in self.allowed_ids:
                 when = time.strftime("%Y-%m-%d %H:%M", time.localtime(ts))
@@ -216,8 +224,14 @@ class TelegramBot:
                 except Exception as e:
                     warn(f"retry failed: {_describe(e)}")
                     if not _permanent(e):
+                        self._note_rate_limit(e)
                         return
             db.delete_message(message_id)
+
+    def _note_rate_limit(self, exc: Exception) -> None:
+        delay = _retry_after(exc)
+        if delay:
+            self.retry_at = time.monotonic() + delay
 
     def broadcast(self, text: str) -> bool:
         results = [self.send(chat_id, text) for chat_id in self.allowed_ids]
@@ -295,13 +309,27 @@ class TelegramBot:
             try:
                 self.poll_once()
             except Exception as e:
+                if isinstance(e, urllib.error.HTTPError) and e.code == 401:
+                    error("Telegram rejected the token (401): check TELEGRAM_BOT_TOKEN")
+                    stop.wait(300)
+                    continue
                 warn(f"polling failed: {_describe(e)}")
-                stop.wait(10)
+                stop.wait(_retry_after(e) or 10)
 
 
 def _permanent(exc: Exception) -> bool:
     """Bad request or blocked bot: retrying would never succeed."""
     return isinstance(exc, urllib.error.HTTPError) and exc.code in (400, 403)
+
+
+def _retry_after(exc: Exception) -> int:
+    """Seconds Telegram asks us to wait after HTTP 429, otherwise 0."""
+    if not (isinstance(exc, urllib.error.HTTPError) and exc.code == 429):
+        return 0
+    try:
+        return int(json.load(exc)["parameters"]["retry_after"])
+    except Exception:
+        return 30
 
 
 def _describe(exc: Exception) -> str:

@@ -1,3 +1,4 @@
+import io
 import os
 import tempfile
 import unittest
@@ -35,7 +36,8 @@ class AppTest(unittest.TestCase):
 
     def test_collect_and_alert_cooldown(self):
         with mock.patch.dict(os.environ, {"CPU_ALERT": "0", "RAM_ALERT": "101",
-                                          "DISK_ALERT": "101", "TEMP_ALERT": "999"}):
+                                          "DISK_ALERT": "101", "TEMP_ALERT": "999",
+                                          "ALERT_SAMPLES": "1"}):
             cfg = config.load()
         sent = []
         collector = Collector(cfg, notify=lambda t: sent.append(t) or True)
@@ -69,6 +71,49 @@ class AppTest(unittest.TestCase):
             self.assertIn("Uptime", api.call_args[0][1]["text"])
             self.bot.on_button(tap(2))
             self.assertIn("Access denied", api.call_args[0][1]["text"])
+
+    def test_alert_needs_consecutive_samples_and_recovers(self):
+        with mock.patch.dict(os.environ, {"ALERT_SAMPLES": "3", "CPU_ALERT": "90"}):
+            cfg = config.load()
+        sent = []
+        collector = Collector(cfg, notify=lambda t: sent.append(t) or True)
+
+        def check(cpu):
+            collector._check_alerts({"cpu_pct": cpu, "ram": {}, "disk": {}, "max_temp_c": None})
+
+        for cpu in (99, 99, 10, 99, 99):
+            check(cpu)
+        self.assertEqual(sent, [])
+        check(99)
+        self.assertIn("Alert", sent[-1])
+        for _ in range(3):
+            check(10)
+        self.assertEqual(len(sent), 2)
+        self.assertIn("Recovered", sent[-1])
+
+    def test_port_read_failure_keeps_state(self):
+        collector = Collector(config.load())
+        collector.ports = {("tcp", "0.0.0.0", 22, 1)}
+        with mock.patch("modules.status.listening_ports", return_value=None):
+            collector._track_ports(1)
+            self.assertIn("unavailable", self.bot.reply_for(message("/ports")))
+        self.assertEqual(len(collector.ports), 1)
+
+    def test_bad_config_names_the_variable(self):
+        for name in ("TELEGRAM_ALLOWED_IDS", "CPU_ALERT"):
+            with mock.patch.dict(os.environ, {name: "@me"}):
+                with self.assertRaisesRegex(config.ConfigError, name):
+                    config.load()
+
+    def test_rate_limit_delays_sending(self):
+        body = io.BytesIO(b'{"parameters": {"retry_after": 60}}')
+        limited = urllib.error.HTTPError("u", 429, "Too Many", {}, body)
+        with mock.patch.object(self.bot, "api", side_effect=limited) as api:
+            self.assertTrue(self.bot.send(1, "a"))
+            self.assertTrue(self.bot.send(1, "b"))
+            self.bot.flush_outbox()
+        self.assertEqual(api.call_count, 1)
+        self.assertEqual(len(db.pending_messages()), 2)
 
 
 if __name__ == "__main__":

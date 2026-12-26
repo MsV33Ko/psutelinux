@@ -28,20 +28,39 @@ class Config:
     disk_alert: float
     temp_alert: float
     alert_cooldown: int
+    alert_samples: int
+
+
+class ConfigError(ValueError):
+    pass
+
+
+def _number(name: str, default: str, cast):
+    value = os.environ.get(name, default)
+    try:
+        return cast(value)
+    except ValueError:
+        raise ConfigError(f"{name} must be a number, got {value!r}") from None
 
 
 def load() -> Config:
     load_env_file()
     env = os.environ.get
     ids = env("TELEGRAM_ALLOWED_IDS", "").replace(" ", "").split(",")
+    try:
+        allowed_ids = frozenset(int(i) for i in ids if i)
+    except ValueError:
+        raise ConfigError("TELEGRAM_ALLOWED_IDS must be numeric IDs separated by commas "
+                          "(send /id to the bot to get yours)") from None
     return Config(
         token=env("TELEGRAM_BOT_TOKEN", "").strip(),
-        allowed_ids=frozenset(int(i) for i in ids if i),
-        interval=max(5, int(env("COLLECT_INTERVAL", "60"))),
-        retention_days=max(1, int(env("RETENTION_DAYS", "7"))),
-        cpu_alert=float(env("CPU_ALERT", "90")),
-        ram_alert=float(env("RAM_ALERT", "90")),
-        disk_alert=float(env("DISK_ALERT", "90")),
-        temp_alert=float(env("TEMP_ALERT", "85")),
-        alert_cooldown=int(env("ALERT_COOLDOWN", "900")),
+        allowed_ids=allowed_ids,
+        interval=max(5, _number("COLLECT_INTERVAL", "60", int)),
+        retention_days=max(1, _number("RETENTION_DAYS", "7", int)),
+        cpu_alert=_number("CPU_ALERT", "90", float),
+        ram_alert=_number("RAM_ALERT", "90", float),
+        disk_alert=_number("DISK_ALERT", "90", float),
+        temp_alert=_number("TEMP_ALERT", "85", float),
+        alert_cooldown=_number("ALERT_COOLDOWN", "900", int),
+        alert_samples=max(1, _number("ALERT_SAMPLES", "3", int)),
     )

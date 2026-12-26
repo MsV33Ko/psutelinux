@@ -1,5 +1,6 @@
 import argparse
 import signal
+import sys
 import threading
 
 from modules import config, db, status
@@ -16,7 +17,11 @@ def show_status() -> None:
 
 
 def run_service() -> None:
-    cfg = config.load()
+    try:
+        cfg = config.load()
+    except config.ConfigError as e:
+        logger.error(f"configuration error: {e}")
+        sys.exit(78)  # EX_CONFIG: systemd does not restart on this code
     db.init()
     stop = threading.Event()
     for sig in (signal.SIGINT, signal.SIGTERM):

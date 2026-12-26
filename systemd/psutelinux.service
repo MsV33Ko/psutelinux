@@ -16,6 +16,7 @@ StateDirectory=psutelinux
 StateDirectoryMode=0750
 Restart=on-failure
 RestartSec=5
+RestartPreventExitStatus=78
 
 # Hardening
 NoNewPrivileges=true

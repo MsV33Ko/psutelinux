@@ -1,4 +1,5 @@
 import time
+from typing import Optional
 
 import psutil
 from .logger import debug, critical, info, warn, error
@@ -155,13 +156,13 @@ def net_bytes() -> dict:
         return {}
 
 
-def listening_ports() -> set:
-    """{(proto, ip, port, pid)} for TCP LISTEN and bound UDP sockets."""
+def listening_ports() -> Optional[set]:
+    """{(proto, ip, port, pid)} for TCP LISTEN and bound UDP sockets; None on failure."""
     try:
         conns = psutil.net_connections(kind="inet")
     except Exception as e:
         debug(f"listening_ports failed: {e}")
-        return set()
+        return None
     return {
         ("tcp" if c.type == 1 else "udp", c.laddr.ip, c.laddr.port, c.pid)
         for c in conns
